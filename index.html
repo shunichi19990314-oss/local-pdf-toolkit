@@ -76,6 +76,15 @@
       </footer>
     </section>
 
+    <dialog id="label-warn" class="warn-dialog" aria-labelledby="label-warn-title">
+      <h3 id="label-warn-title" data-i18n="labelWarnTitle">Custom page labels won't carry over</h3>
+      <p id="label-warn-body"></p>
+      <div class="dialog-actions">
+        <button id="label-warn-cancel" class="ghost" data-i18n="labelWarnCancel">Cancel</button>
+        <button id="label-warn-ok" class="primary" data-i18n="labelWarnOk">Export anyway</button>
+      </div>
+    </dialog>
+
     <div id="toast" class="toast hidden"></div>
   </div>
   <script type="module" src="./src/main.ts"></script>

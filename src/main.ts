@@ -2,7 +2,7 @@
  * App wiring: file loading (choose / drop / samples), the page grid with
  * lazy thumbnails, selection + range parsing, and the page-sequence actions.
  */
-import { loadPdf, exportPdf, downloadPdf, humanBytes, type PdfHandle } from "./core/pdfops";
+import { loadPdf, exportPdf, downloadPdf, humanBytes, pageLabelSources, type PdfHandle } from "./core/pdfops";
 import { parseRange } from "./core/range";
 import {
   buildSequence,
@@ -44,6 +44,10 @@ const el = {
   grid: $<HTMLElement>("grid"),
   status: $<HTMLElement>("status"),
   toast: $<HTMLElement>("toast"),
+  labelWarn: $<HTMLDialogElement>("label-warn"),
+  labelWarnBody: $<HTMLElement>("label-warn-body"),
+  labelWarnOk: $<HTMLButtonElement>("label-warn-ok"),
+  labelWarnCancel: $<HTMLButtonElement>("label-warn-cancel"),
 };
 
 const renderer = new ThumbRenderer();
@@ -337,8 +341,37 @@ function actRange(): void {
   toast(t(lang, "rangeSelected", { n: pages.length }));
 }
 
+// ---------- pre-export warning: custom /PageLabels do not carry over ----------
+/** Ask the user to confirm an export that will drop custom page labels.
+ *  Resolves false when cancelled (button, Esc or dialog dismissal). */
+function confirmExportWithLabelLoss(names: string[]): Promise<boolean> {
+  el.labelWarnBody.textContent = t(lang, "labelWarnBody", {
+    names: names.join(lang === "ja" ? "、" : ", "),
+  });
+  return new Promise<boolean>((resolve) => {
+    const finish = (proceed: boolean): void => {
+      el.labelWarnOk.removeEventListener("click", onOk);
+      el.labelWarnCancel.removeEventListener("click", onCancel);
+      el.labelWarn.removeEventListener("cancel", onCancel);
+      if (el.labelWarn.open) el.labelWarn.close();
+      resolve(proceed);
+    };
+    const onOk = (): void => finish(true);
+    const onCancel = (): void => finish(false);
+    el.labelWarnOk.addEventListener("click", onOk);
+    el.labelWarnCancel.addEventListener("click", onCancel);
+    el.labelWarn.addEventListener("cancel", onCancel); // Esc key / cancel event
+    el.labelWarn.showModal();
+  });
+}
+
 async function actExport(): Promise<void> {
   if (sequence.length === 0 || el.btnExport.disabled) return;
+  const labelSources = pageLabelSources(handles, sequence);
+  if (labelSources.length > 0 && !(await confirmExportWithLabelLoss(labelSources))) {
+    toast(t(lang, "exportCancelled"));
+    return;
+  }
   el.btnExport.disabled = true;
   const label = el.btnExport.textContent;
   el.btnExport.textContent = t(lang, "exporting");

@@ -1,5 +1,5 @@
 /** pdf-lib wrapper: load files, export the working sequence as a new PDF. */
-import { PDFDocument, degrees } from "pdf-lib";
+import { PDFDocument, PDFName, degrees } from "pdf-lib";
 import { effectiveRotation, type LoadedFile, type PageRef } from "./sequence";
 
 export interface PdfHandle extends LoadedFile {
@@ -7,6 +7,8 @@ export interface PdfHandle extends LoadedFile {
   bytes: Uint8Array;
   doc: PDFDocument;
 }
+
+const PAGE_LABELS = PDFName.of("PageLabels");
 
 /** Read a File into a handle. Throws for password-protected / damaged PDFs. */
 export async function loadPdf(file: File): Promise<PdfHandle> {
@@ -36,6 +38,24 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
     out.addPage(copied);
   }
   return out.save();
+}
+
+/** True when the document catalog carries a `/PageLabels` number tree — custom
+ *  navigation labels such as "i" or "A-10" instead of plain 1…N numbering.
+ *  Export rebuilds documents from copied pages, so these labels do NOT carry
+ *  over; the UI warns before export when a source file has them. */
+export function hasPageLabels(doc: PDFDocument): boolean {
+  return doc.catalog.get(PAGE_LABELS) !== undefined;
+}
+
+/** Names of the loaded files referenced by the sequence that define /PageLabels. */
+export function pageLabelSources(handles: PdfHandle[], sequence: PageRef[]): string[] {
+  const used = new Set(sequence.map((ref) => ref.fileId));
+  const names: string[] = [];
+  for (const h of handles) {
+    if (used.has(h.id) && hasPageLabels(h.doc)) names.push(h.name);
+  }
+  return names;
 }
 
 /** Trigger a browser download for exported bytes. */
