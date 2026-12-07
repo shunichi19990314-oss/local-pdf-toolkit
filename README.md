@@ -27,7 +27,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 - **Rotate** pages left/right in 90° steps (rotation stacks on the page's original orientation)
 - **Page grid with live thumbnails** rendered by pdf.js, lazily as you scroll
 - **One-click reset** back to the original page order
-- **Pre-export warning for custom page labels** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), you are told before export that they won't carry over
+- **Custom page labels preserved** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), export recomputes them from the final page sequence so every page keeps its label; you are warned before export only when a label tree is in a form that cannot be recomputed
 - **Sample PDFs included** — try every feature before dropping anything real
 - English / 日本語 UI, dark / light theme, fully responsive, installable as an app
 
@@ -48,7 +48,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 
 ## Known limitations
 
-- **Custom page navigation labels are not preserved.** Exported PDFs number pages `1…N`, so a source file's `/PageLabels` (e.g. `i`, `A-10`) are dropped. You get a warning naming the affected files before export; full preservation — recomputed from the final page sequence, not blindly copied — is planned as a follow-up.
+- **Custom page navigation labels are preserved by recomputation, with one exception.** A source file's `/PageLabels` (e.g. `i`, `A-10`) are rebuilt from the final page sequence — each exported page keeps the label it had in its source, and when labeled files are interleaved in a merge, each source's numbering resumes in its own range. Label trees in a form the tool cannot parse (unknown numbering style, malformed number tree) are dropped instead, and you get a warning naming the affected files before export.
 
 ## Privacy
 

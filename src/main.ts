@@ -341,8 +341,10 @@ function actRange(): void {
   toast(t(lang, "rangeSelected", { n: pages.length }));
 }
 
-// ---------- pre-export warning: custom /PageLabels do not carry over ----------
+// ---------- pre-export warning: /PageLabels that cannot be preserved ----------
 /** Ask the user to confirm an export that will drop custom page labels.
+ *  Only fires for labeled files whose label tree export cannot recompute
+ *  (pageLabelSources); parseable labels are preserved automatically.
  *  Resolves false when cancelled (button, Esc or dialog dismissal). */
 function confirmExportWithLabelLoss(names: string[]): Promise<boolean> {
   el.labelWarnBody.textContent = t(lang, "labelWarnBody", {
