@@ -1,6 +1,14 @@
 /** pdf-lib wrapper: load files, export the working sequence as a new PDF. */
 import { PDFDocument, PDFName, degrees } from "pdf-lib";
 import { effectiveRotation, type LoadedFile, type PageRef } from "./sequence";
+import {
+  buildLabelRanges,
+  labelForPage,
+  parsePageLabels,
+  writePageLabels,
+  type LabelRange,
+  type PageLabel,
+} from "./pagelabels";
 
 export interface PdfHandle extends LoadedFile {
   /** Original bytes; only used as the source for thumbnail rendering copies. */
@@ -25,9 +33,29 @@ export async function loadPdf(file: File): Promise<PdfHandle> {
   };
 }
 
-/** Build the output PDF: pages copied in sequence order with extra rotation. */
+/** Build the output PDF: pages copied in sequence order with extra rotation.
+ *  When any referenced source defines /PageLabels, the labels are recomputed
+ *  from the final page sequence and written to the output (see pagelabels.ts
+ *  for the merge policy). If a labeled source's tree cannot be parsed, the
+ *  output is left unlabeled — pageLabelSources flags exactly those files so
+ *  the UI can warn, as it did before preservation existed. */
 export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageRef[]): Promise<Uint8Array> {
   const out = await PDFDocument.create();
+  const parsed = new Map<string, LabelRange[] | null>();
+  const rangesOf = (h: PdfHandle): LabelRange[] | null => {
+    if (!parsed.has(h.id)) parsed.set(h.id, parsePageLabels(h.doc));
+    return parsed.get(h.id)!;
+  };
+  let anyLabels = false;
+  let preservable = true;
+  for (const ref of sequence) {
+    const src = handles.get(ref.fileId);
+    if (src && hasPageLabels(src.doc)) {
+      anyLabels = true;
+      if (rangesOf(src) === null) preservable = false;
+    }
+  }
+  const labels: PageLabel[] = [];
   for (const ref of sequence) {
     const src = handles.get(ref.fileId);
     if (!src) continue;
@@ -36,24 +64,31 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
       copied.setRotation(degrees(effectiveRotation(copied.getRotation().angle, ref.rotation)));
     }
     out.addPage(copied);
+    if (anyLabels && preservable) labels.push(labelForPage(rangesOf(src) ?? [], ref.pageIndex));
+  }
+  if (anyLabels && preservable && labels.length > 0) {
+    writePageLabels(out, buildLabelRanges(labels));
   }
   return out.save();
 }
 
 /** True when the document catalog carries a `/PageLabels` number tree — custom
- *  navigation labels such as "i" or "A-10" instead of plain 1…N numbering.
- *  Export rebuilds documents from copied pages, so these labels do NOT carry
- *  over; the UI warns before export when a source file has them. */
+ *  navigation labels such as "i" or "A-10" instead of plain 1…N numbering. */
 export function hasPageLabels(doc: PDFDocument): boolean {
   return doc.catalog.get(PAGE_LABELS) !== undefined;
 }
 
-/** Names of the loaded files referenced by the sequence that define /PageLabels. */
+/** Names of the loaded files referenced by the sequence whose /PageLabels
+ *  cannot be preserved on export (tree present but unparseable/unsupported).
+ *  Labels that parse are recomputed and preserved by exportPdf, so they no
+ *  longer trigger the pre-export warning. */
 export function pageLabelSources(handles: PdfHandle[], sequence: PageRef[]): string[] {
   const used = new Set(sequence.map((ref) => ref.fileId));
   const names: string[] = [];
   for (const h of handles) {
-    if (used.has(h.id) && hasPageLabels(h.doc)) names.push(h.name);
+    if (used.has(h.id) && hasPageLabels(h.doc) && parsePageLabels(h.doc) === null) {
+      names.push(h.name);
+    }
   }
   return names;
 }

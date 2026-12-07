@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- Page label preservation on export (#3): `/PageLabels` are recomputed from the final page sequence (extract / delete / reorder safe, including `/St` offsets such as `A-10`) and written as a compacted number tree; interleaved merges resume each source's numbering in its own range. The pre-export warning now only fires for label trees that cannot be recomputed
 - Pre-export warning when a source PDF defines custom page navigation labels (`/PageLabels`, e.g. `i` or `A-10`): exports rebuild the page tree, so labels cannot carry over — the warning names the affected files and offers Cancel / Export anyway (EN/日本語). Reported in [#1](https://github.com/shunichi19990314-oss/local-pdf-toolkit/discussions/1); full label preservation is tracked separately
 - Automated demo deployment: pushes to `main` now build and publish `dist/` to the `gh-pages` branch via CI
 - Unit tests for page-label detection (plain/labeled fixtures, sequence scoping, merge case) and for the export limitation itself

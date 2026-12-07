@@ -39,7 +39,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     exportCancelled: "Export cancelled",
     labelWarnTitle: "Custom page labels won't carry over",
     labelWarnBody:
-      "One or more source PDFs define custom page navigation labels (/PageLabels — e.g. “i” or “A-10” instead of plain 1…N numbering): {names}. The exported PDF numbers its pages 1…N, so these labels will be lost. Page content, order and rotation are unaffected.",
+      "One or more source PDFs define custom page navigation labels (/PageLabels — e.g. “i” or “A-10” instead of plain 1…N numbering) in a form this tool cannot recompute: {names}. The exported PDF numbers its pages 1…N, so these labels will be lost. Page content, order and rotation are unaffected.",
     labelWarnOk: "Export anyway",
     labelWarnCancel: "Cancel",
   },
@@ -79,7 +79,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     exportCancelled: "出力を中止しました",
     labelWarnTitle: "カスタムページラベルは引き継がれません",
     labelWarnBody:
-      "次のPDFはカスタムのページナビゲーションラベル（/PageLabels。例: 単純な1…Nの代わりに「i」や「A-10」）を定義しています: {names}。出力されるPDFはページを1…Nとして採番するため、これらのラベルは失われます。ページの内容・順序・回転には影響しません。",
+      "次のPDFは、このツールで再計算できない形式のカスタムページナビゲーションラベル（/PageLabels。例: 単純な1…Nの代わりに「i」や「A-10」）を定義しています: {names}。出力されるPDFはページを1…Nとして採番するため、これらのラベルは失われます。ページの内容・順序・回転には影響しません。",
     labelWarnOk: "このまま出力する",
     labelWarnCancel: "キャンセル",
   },
