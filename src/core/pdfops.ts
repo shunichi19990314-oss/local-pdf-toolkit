@@ -36,9 +36,12 @@ export async function loadPdf(file: File): Promise<PdfHandle> {
 /** Build the output PDF: pages copied in sequence order with extra rotation.
  *  When any referenced source defines /PageLabels, the labels are recomputed
  *  from the final page sequence and written to the output (see pagelabels.ts
- *  for the merge policy). If a labeled source's tree cannot be parsed, the
- *  output is left unlabeled — pageLabelSources flags exactly those files so
- *  the UI can warn, as it did before preservation existed. */
+ *  for the merge policy). Preservation is per-source: a labeled source whose
+ *  tree cannot be parsed loses only its own labels — its pages fall back to
+ *  default numbering by source position — while parseable sources keep
+ *  theirs. pageLabelSources flags exactly the files that lose labels so the
+ *  UI can warn about them by name. Only when no referenced source's labels
+ *  can be preserved at all is the output left unlabeled. */
 export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageRef[]): Promise<Uint8Array> {
   const out = await PDFDocument.create();
   const parsed = new Map<string, LabelRange[] | null>();
@@ -46,13 +49,12 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
     if (!parsed.has(h.id)) parsed.set(h.id, parsePageLabels(h.doc));
     return parsed.get(h.id)!;
   };
-  let anyLabels = false;
-  let preservable = true;
+  let anyPreservable = false;
   for (const ref of sequence) {
     const src = handles.get(ref.fileId);
-    if (src && hasPageLabels(src.doc)) {
-      anyLabels = true;
-      if (rangesOf(src) === null) preservable = false;
+    if (src && hasPageLabels(src.doc) && rangesOf(src) !== null) {
+      anyPreservable = true;
+      break;
     }
   }
   const labels: PageLabel[] = [];
@@ -64,9 +66,11 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
       copied.setRotation(degrees(effectiveRotation(copied.getRotation().angle, ref.rotation)));
     }
     out.addPage(copied);
-    if (anyLabels && preservable) labels.push(labelForPage(rangesOf(src) ?? [], ref.pageIndex));
+    // Unparseable (null) and unlabeled ([]) sources both fall back to
+    // labelForPage's default: decimal numbering by 1-based source position.
+    if (anyPreservable) labels.push(labelForPage(rangesOf(src) ?? [], ref.pageIndex));
   }
-  if (anyLabels && preservable && labels.length > 0) {
+  if (anyPreservable && labels.length > 0) {
     writePageLabels(out, buildLabelRanges(labels));
   }
   return out.save();

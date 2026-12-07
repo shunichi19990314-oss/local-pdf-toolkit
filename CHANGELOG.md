@@ -17,6 +17,11 @@ All notable changes to this project are documented in this file. The format foll
 
 - Bumped the service-worker cache name (`local-pdf-toolkit-v2`) so returning offline users pick up the update
 
+### Fixed
+
+- Non-ASCII `/P` prefixes (e.g. Japanese text decoded from UTF-16BE hex strings) are no longer corrupted on export: they are written back as hex strings instead of raw-byte literal strings
+- An unparseable `/PageLabels` tree now costs only its own file's labels on export (its pages fall back to plain numbering) instead of dropping every source's labels; the pre-export warning says exactly that and still names the affected files
+
 ## [0.1.0] — 2026-11-23
 
 ### Added

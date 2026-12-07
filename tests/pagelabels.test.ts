@@ -40,6 +40,19 @@ async function makeHexPdf(pages: number): Promise<File> {
   return new File([await doc.save() as BlobPart], "hex.pdf", { type: "application/pdf" });
 }
 
+/** A labeled PDF whose prefix is Japanese text, stored as a UTF-16BE hex
+ *  string (the only way to carry it in a PDF text string):
+ *  labels 付録-1, 付録-2, … */
+async function makeJapanesePrefixPdf(pages: number): Promise<File> {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) doc.addPage([200, 300]);
+  const tree = doc.context.obj({
+    Nums: [0, { S: "D", P: PDFHexString.fromText("付録-") }],
+  });
+  doc.catalog.set(PDFName.of("PageLabels"), tree);
+  return new File([await doc.save() as BlobPart], "japanese.pdf", { type: "application/pdf" });
+}
+
 /** A labeled PDF with an unsupported numbering style — preservation must
  *  decline and the pre-export warning must stay for it. */
 async function makeUnsupportedPdf(): Promise<File> {
@@ -216,5 +229,37 @@ describe("page label preservation on export (#3)", () => {
     const bytes = await exportPdf(new Map([[h.id, h]]), seqOf([h.id, 0]));
     const out = await PDFDocument.load(bytes);
     expect(out.catalog.get(PDFName.of("PageLabels"))).toBeUndefined();
+  });
+
+  it("round-trips a non-ASCII (Japanese) prefix without corruption", async () => {
+    const h = await loadPdf(await makeJapanesePrefixPdf(3));
+    const ranges = parsePageLabels(h.doc);
+    expect(ranges).toEqual([{ start: 0, prefix: "付録-", style: "D", firstValue: 1 }]);
+    const bytes = await exportPdf(
+      new Map([[h.id, h]]),
+      seqOf([h.id, 0], [h.id, 1], [h.id, 2]),
+    );
+    // PDFString.of would have written the prefix's char codes as raw bytes;
+    // the exported prefix must decode back to the exact same text.
+    expect(await readLabels(bytes)).toEqual(["付録-1", "付録-2", "付録-3"]);
+    const outRanges = parsePageLabels(await PDFDocument.load(bytes));
+    expect(outRanges![0]!.prefix).toBe("付録-");
+  });
+
+  it("an unparseable source loses only its own labels in a mixed merge", async () => {
+    const [labeled, bad] = await Promise.all([
+      loadPdf(await makePdf(2, true)), // i, A-10
+      loadPdf(await makeUnsupportedPdf()), // 1 page, tree cannot be recomputed
+    ]);
+    const sequence = seqOf([bad.id, 0], [labeled.id, 1], [labeled.id, 0]);
+    // The warning names only the file that actually loses its labels.
+    expect(pageLabelSources([labeled, bad], sequence)).toEqual([bad.name]);
+    const bytes = await exportPdf(
+      new Map([[labeled.id, labeled], [bad.id, bad]]),
+      sequence,
+    );
+    // The bad source's page falls back to default numbering by source
+    // position; the parseable source's labels survive.
+    expect(await readLabels(bytes)).toEqual(["1", "A-10", "i"]);
   });
 });

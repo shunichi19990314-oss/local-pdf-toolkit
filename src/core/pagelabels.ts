@@ -211,6 +211,17 @@ export function buildLabelRanges(labels: PageLabel[]): LabelRange[] {
   return ranges;
 }
 
+/** Encode a /P prefix as a PDF text string. PDFString stores one byte per
+ *  character code, so text outside the single-byte range — e.g. Japanese
+ *  prefixes decoded from a UTF-16BE hex string — would be truncated and
+ *  corrupted. Hex strings carry UTF-16BE and round-trip any text, so only
+ *  plain-ASCII prefixes use the compact literal form. */
+function encodePrefix(prefix: string): PDFString | PDFHexString {
+  return /^[\x00-\x7F]*$/.test(prefix)
+    ? PDFString.of(prefix)
+    : PDFHexString.fromText(prefix);
+}
+
 /** Write ranges as a compacted flat /Nums tree on the output catalog. */
 export function writePageLabels(doc: PDFDocument, ranges: LabelRange[]): void {
   const context = doc.context;
@@ -218,7 +229,7 @@ export function writePageLabels(doc: PDFDocument, ranges: LabelRange[]): void {
   for (const r of ranges) {
     const dict = PDFDict.withContext(context);
     if (r.style) dict.set(PDFName.of("S"), PDFName.of(r.style));
-    if (r.prefix) dict.set(PDFName.of("P"), PDFString.of(r.prefix));
+    if (r.prefix) dict.set(PDFName.of("P"), encodePrefix(r.prefix));
     if (r.style && r.firstValue !== 1) dict.set(PDFName.of("St"), PDFNumber.of(r.firstValue));
     nums.push(PDFNumber.of(r.start));
     nums.push(dict);
