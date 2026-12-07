@@ -6,8 +6,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- Pre-export warning when a source PDF defines custom page navigation labels (`/PageLabels`, e.g. `i` or `A-10`): exports rebuild the page tree, so labels cannot carry over — the warning names the affected files and offers Cancel / Export anyway (EN/日本語). Reported in [#1](https://github.com/shunichi19990314-oss/local-pdf-toolkit/discussions/1); full label preservation is tracked separately
+- Automated demo deployment: pushes to `main` now build and publish `dist/` to the `gh-pages` branch via CI
+- Unit tests for page-label detection (plain/labeled fixtures, sequence scoping, merge case) and for the export limitation itself
 - Community health files: contributing guide, security policy, code of conduct, issue templates and pull request template
 - This changelog
+
+### Changed
+
+- Bumped the service-worker cache name (`local-pdf-toolkit-v2`) so returning offline users pick up the update
 
 ## [0.1.0] — 2026-11-23
 

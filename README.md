@@ -27,6 +27,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 - **Rotate** pages left/right in 90° steps (rotation stacks on the page's original orientation)
 - **Page grid with live thumbnails** rendered by pdf.js, lazily as you scroll
 - **One-click reset** back to the original page order
+- **Pre-export warning for custom page labels** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), you are told before export that they won't carry over
 - **Sample PDFs included** — try every feature before dropping anything real
 - English / 日本語 UI, dark / light theme, fully responsive, installable as an app
 
@@ -44,6 +45,10 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 | Keep only pages 1, 4–6 | Type `1, 4-6` → Select → **⬇ Extract selected** → Export |
 | Remove a blank page | Click its card → **✕ Delete selected** → Export |
 | Fix a sideways scan | Select the page (empty selection = all) → **⟳ 90°** → Export |
+
+## Known limitations
+
+- **Custom page navigation labels are not preserved.** Exported PDFs number pages `1…N`, so a source file's `/PageLabels` (e.g. `i`, `A-10`) are dropped. You get a warning naming the affected files before export; full preservation — recomputed from the final page sequence, not blindly copied — is planned as a follow-up.
 
 ## Privacy
 
@@ -71,7 +76,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 ## Technical notes
 
 - Vanilla TypeScript + Vite; **no UI framework** — the editor state is a pure page-reference sequence (`src/core/sequence.ts`), every operation is an immutable transform, and export rebuilds the PDF from that sequence with `pdf-lib`
-- 18 unit tests cover the range parser, sequence transforms and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
+- 24 unit tests cover the range parser, sequence transforms, page-label detection and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
 - Service worker (`public/sw.js`) is a small runtime cache — no build-time asset list to maintain
 
 ## Related projects
