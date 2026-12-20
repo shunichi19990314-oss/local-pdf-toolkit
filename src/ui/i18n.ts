@@ -40,6 +40,13 @@ const STRINGS: Record<Lang, Record<string, string>> = {
     labelWarnTitle: "Some custom page labels won't carry over",
     labelWarnBody:
       "One or more source PDFs define custom page navigation labels (/PageLabels — e.g. “i” or “A-10” instead of plain 1…N numbering) in a form this tool cannot recompute: {names}. Only these files' labels will be lost — their pages get plain numbering instead. Labels from any other files are preserved. Page content, order and rotation are unaffected.",
+    targetPh: "500KB / 1MB",
+    compress: "🗜 Compress to target",
+    compressing: "Compressing…",
+    compressInvalid: "Enter a target size like 500KB or 1MB",
+    compressedInfo: "Compressed to {size} (target {target}) → {name}",
+    compressedLossless: "Already fits: {size} (target {target}), exported losslessly → {name}",
+    compressedTooBig: "Smallest possible is {size}, still over the {target} target → {name}",
     labelWarnOk: "Export anyway",
     labelWarnCancel: "Cancel",
   },

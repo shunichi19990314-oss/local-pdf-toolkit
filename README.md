@@ -26,6 +26,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 - **Delete** selected pages
 - **Rotate** pages left/right in 90° steps (rotation stacks on the page's original orientation)
 - **Page grid with live thumbnails** rendered by pdf.js, lazily as you scroll
+- **Compress to target size** — type the upload limit (`500KB`, `1MB`, …) and get the best-looking PDF that fits: lossless when the export already fits, otherwise pages are rasterized down a quality ladder to the first rung under your target
 - **One-click reset** back to the original page order
 - **Custom page labels preserved** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), export recomputes them from the final page sequence so every page keeps its label; you are warned before export only when a label tree is in a form that cannot be recomputed
 - **Sample PDFs included** — try every feature before dropping anything real

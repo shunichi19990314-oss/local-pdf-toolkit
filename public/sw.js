@@ -1,6 +1,6 @@
 /* Runtime-cache service worker: after the first visit the app works offline.
    Assets are cached as they are fetched, so hashed build names need no list. */
-const CACHE = "local-pdf-toolkit-v2";
+const CACHE = "local-pdf-toolkit-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add("./")).then(() => self.skipWaiting()));

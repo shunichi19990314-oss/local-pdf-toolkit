@@ -15,6 +15,7 @@ import {
   type PageRef,
 } from "./core/sequence";
 import { ThumbRenderer } from "./core/thumbs";
+import { compressToTarget, parseTargetSize } from "./core/compress";
 import { detectLang, t, type Lang } from "./ui/i18n";
 import { cycleTheme, initTheme } from "./ui/theme";
 import "./style.css";
@@ -41,6 +42,8 @@ const el = {
   btnRotr: $<HTMLButtonElement>("btn-rotr"),
   btnReset: $<HTMLButtonElement>("btn-reset"),
   btnExport: $<HTMLButtonElement>("btn-export"),
+  targetSize: $<HTMLInputElement>("target-size"),
+  btnCompress: $<HTMLButtonElement>("btn-compress"),
   grid: $<HTMLElement>("grid"),
   status: $<HTMLElement>("status"),
   toast: $<HTMLElement>("toast"),
@@ -391,6 +394,35 @@ async function actExport(): Promise<void> {
   }
 }
 
+async function actCompress(): Promise<void> {
+  if (sequence.length === 0 || el.btnCompress.disabled) return;
+  const target = parseTargetSize(el.targetSize.value);
+  if (target === null) {
+    toast(t(lang, "compressInvalid"), true);
+    el.targetSize.focus();
+    return;
+  }
+  el.btnCompress.disabled = true;
+  const label = el.btnCompress.textContent;
+  el.btnCompress.textContent = t(lang, "compressing");
+  try {
+    const map = new Map(handles.map((h) => [h.id, h]));
+    const result = await compressToTarget(map, sequence, target);
+    const name = `pdf-toolkit-compressed-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.pdf`;
+    downloadPdf(result.bytes, name);
+    const vars = { size: humanBytes(result.bytes.length), target: humanBytes(target), name };
+    toast(
+      t(lang, result.lossless && result.fits ? "compressedLossless" : result.fits ? "compressedInfo" : "compressedTooBig", vars),
+      !result.fits,
+    );
+  } catch (e) {
+    toast(e instanceof Error ? e.message : String(e), true);
+  } finally {
+    el.btnCompress.disabled = false;
+    el.btnCompress.textContent = label ?? t(lang, "compress");
+  }
+}
+
 function removeFile(id: string): void {
   const target = handles.find((h) => h.id === id);
   handles = handles.filter((h) => h.id !== id);
@@ -447,6 +479,7 @@ function wire(): void {
   el.btnRotr.addEventListener("click", () => actRotate(90));
   el.btnReset.addEventListener("click", actReset);
   el.btnExport.addEventListener("click", () => void actExport());
+  el.btnCompress.addEventListener("click", () => void actCompress());
 
   el.btnLang.addEventListener("click", () => {
     lang = lang === "en" ? "ja" : "en";

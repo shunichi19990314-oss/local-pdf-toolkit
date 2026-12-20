@@ -337,3 +337,6 @@ input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent)
   .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
   .file-chip { max-width: 100%; }
 }
+
+.compress-group { display: inline-flex; gap: 6px; align-items: center; }
+#target-size { width: 110px; }
