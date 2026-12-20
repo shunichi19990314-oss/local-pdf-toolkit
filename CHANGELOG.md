@@ -2,12 +2,11 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] — 2026-12-20
 
 ### Added
 
 - Compress to target size (Discussion #5): enter a budget like `500KB` or `1MB`; the lossless export is used when it already fits, otherwise pages are rasterized to JPEG down a DPI/quality ladder and the first result under the target is downloaded (smallest possible result, with a warning, when nothing fits)
-
 - Page label preservation on export (#3): `/PageLabels` are recomputed from the final page sequence (extract / delete / reorder safe, including `/St` offsets such as `A-10`) and written as a compacted number tree; interleaved merges resume each source's numbering in its own range. The pre-export warning now only fires for label trees that cannot be recomputed
 - Pre-export warning when a source PDF defines custom page navigation labels (`/PageLabels`, e.g. `i` or `A-10`): exports rebuild the page tree, so labels cannot carry over — the warning names the affected files and offers Cancel / Export anyway (EN/日本語). Reported in [#1](https://github.com/shunichi19990314-oss/local-pdf-toolkit/discussions/1); full label preservation is tracked separately
 - Automated demo deployment: pushes to `main` now build and publish `dist/` to the `gh-pages` branch via CI
@@ -17,7 +16,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- Bumped the service-worker cache name (`local-pdf-toolkit-v2`) so returning offline users pick up the update
+- Bumped the service-worker cache name twice (`local-pdf-toolkit-v2`, then `local-pdf-toolkit-v3` with compression) so returning offline users pick up each update
 
 ### Fixed
 
@@ -39,5 +38,6 @@ All notable changes to this project are documented in this file. The format foll
 - 18 unit tests covering the range parser, sequence transforms and pdf-lib round-trips
 - CI (build + test) and GitHub Pages live demo
 
-[Unreleased]: https://github.com/shunichi19990314-oss/local-pdf-toolkit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/shunichi19990314-oss/local-pdf-toolkit/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/shunichi19990314-oss/local-pdf-toolkit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/shunichi19990314-oss/local-pdf-toolkit/releases/tag/v0.1.0

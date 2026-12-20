@@ -1,6 +1,6 @@
 {
   "name": "local-pdf-toolkit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Merge, split, extract, rotate and reorganize PDFs 100% in your browser - files never leave your device. Offline-capable PWA. EN/JA UI.",
   "type": "module",
   "license": "MIT",

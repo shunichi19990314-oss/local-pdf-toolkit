@@ -77,7 +77,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 ## Technical notes
 
 - Vanilla TypeScript + Vite; **no UI framework** — the editor state is a pure page-reference sequence (`src/core/sequence.ts`), every operation is an immutable transform, and export rebuilds the PDF from that sequence with `pdf-lib`
-- 24 unit tests cover the range parser, sequence transforms, page-label detection and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
+- 42 unit tests cover the range parser, sequence transforms, page-label detection/preservation, compression and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
 - Service worker (`public/sw.js`) is a small runtime cache — no build-time asset list to maintain
 
 ## Related projects
