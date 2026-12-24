@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Images to PDF (Discussion #5): drop or choose JPEG/PNG/WebP/GIF/BMP/AVIF images (e.g. phone scans) and they become one PDF, one A4 page per image (landscape images get landscape pages), ready for the same merge/extract/compress-to-target flow; JPEG/PNG are embedded without re-encoding, other formats are converted in the browser
+
+### Changed
+
+- Bumped the service-worker cache name (`local-pdf-toolkit-v4`) so returning offline users pick up the update
+
 ## [0.2.0] — 2026-12-20
 
 ### Added

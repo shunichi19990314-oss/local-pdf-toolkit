@@ -34,13 +34,13 @@
         <path fill="none" stroke="currentColor" stroke-width="1.4" d="M12 16V4m0 0l-4 4m4-4l4 4"/>
         <path fill="none" stroke="currentColor" stroke-width="1.4" d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
       </svg>
-      <h2 data-i18n="dropTitle">Drop PDFs here</h2>
+      <h2 data-i18n="dropTitle">Drop PDFs or images here</h2>
       <p data-i18n="dropSub">They are opened locally in your browser — nothing is uploaded anywhere.</p>
       <div class="drop-actions">
-        <button id="btn-choose" class="primary" data-i18n="choose">📄 Choose PDFs</button>
+        <button id="btn-choose" class="primary" data-i18n="choose">📄 Choose PDFs / images</button>
         <button id="btn-samples" class="ghost" data-i18n="samples">✨ Load sample PDFs</button>
       </div>
-      <input type="file" id="file-input" accept="application/pdf,.pdf" multiple class="hidden" />
+      <input type="file" id="file-input" accept="application/pdf,.pdf,image/*" multiple class="hidden" />
     </section>
 
     <section id="workspace" class="workspace hidden">

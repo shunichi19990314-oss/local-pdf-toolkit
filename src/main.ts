@@ -16,6 +16,7 @@ import {
 } from "./core/sequence";
 import { ThumbRenderer } from "./core/thumbs";
 import { compressToTarget, parseTargetSize } from "./core/compress";
+import { imagesToPdf, sniffImageKind, type ImageInput } from "./core/images";
 import { detectLang, t, type Lang } from "./ui/i18n";
 import { cycleTheme, initTheme } from "./ui/theme";
 import "./style.css";
@@ -111,13 +112,79 @@ function toast(message: string, isError = false): void {
 }
 
 // ---------- loading ----------
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+const isPdf = (f: File) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf");
+const isImage = (f: File) => f.type.startsWith("image/") || IMAGE_EXT.test(f.name);
+
+/** JPEG/PNG go in as-is; anything else the browser can decode (WebP, GIF,
+ *  BMP, AVIF…) is re-encoded to JPEG on a canvas first. Returns null when
+ *  the browser cannot decode the file at all (e.g. HEIC outside Safari). */
+async function toEmbeddableImage(file: File): Promise<ImageInput | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (sniffImageKind(bytes) !== null) return { name: file.name, bytes };
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#fff"; // JPEG has no alpha; flatten transparency on white
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92),
+    );
+    if (!blob) return null;
+    return { name: file.name, bytes: new Uint8Array(await blob.arrayBuffer()) };
+  } catch {
+    return null;
+  }
+}
+
+/** Combine dropped/selected images into one PDF handle (one A4 page each),
+ *  so scans flow into the same merge/extract/compress pipeline as PDFs. */
+async function imagesToHandle(files: File[]): Promise<PdfHandle | null> {
+  const inputs: ImageInput[] = [];
+  const undecodable: string[] = [];
+  for (const f of files) {
+    const input = await toEmbeddableImage(f);
+    if (input) inputs.push(input);
+    else undecodable.push(f.name);
+  }
+  for (const name of undecodable) toast(t(lang, "imageFailed", { name }), true);
+  if (inputs.length === 0) return null;
+  const result = await imagesToPdf(inputs);
+  for (const name of result.skipped) toast(t(lang, "imageFailed", { name }), true);
+  const name =
+    result.added.length === 1
+      ? `${result.added[0]!.replace(/\.[^.]+$/, "")}.pdf`
+      : `images-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.pdf`;
+  return loadPdf(new File([result.bytes as BlobPart], name, { type: "application/pdf" }));
+}
+
 async function handleFiles(list: FileList | File[]): Promise<void> {
-  const files = [...list].filter(
-    (f) => f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"),
-  );
-  if (files.length === 0) return;
+  const all = [...list];
+  const files = all.filter(isPdf);
+  const imageFiles = all.filter((f) => !isPdf(f) && isImage(f));
+  if (files.length === 0 && imageFiles.length === 0) return;
   let loaded = 0;
   let pages = 0;
+  if (imageFiles.length > 0) {
+    try {
+      const h = await imagesToHandle(imageFiles);
+      if (h) {
+        handles.push(h);
+        await renderer.register(h.id, h.bytes);
+        for (let i = 0; i < h.pageCount; i++) sequence.push({ fileId: h.id, pageIndex: i, rotation: 0 });
+        loaded++;
+        pages += h.pageCount;
+      }
+    } catch {
+      toast(t(lang, "imageFailed", { name: imageFiles[0]!.name }), true);
+    }
+  }
   for (const f of files) {
     try {
       const h = await loadPdf(f);

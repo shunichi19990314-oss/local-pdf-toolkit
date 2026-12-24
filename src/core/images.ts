@@ -1,0 +1,96 @@
+/** Images-to-PDF: turn phone scans / photos into PDF pages, fully locally.
+ *  JPEG and PNG bytes are embedded as-is (no re-encode, no quality loss);
+ *  other formats are converted to JPEG by the UI layer before they get here
+ *  (see main.ts), so this module stays DOM-free and unit-testable. */
+import { PDFDocument } from "pdf-lib";
+
+export type ImageKind = "jpeg" | "png";
+
+/** A4 in PostScript points (210 × 297 mm). */
+export const A4 = { width: 595.28, height: 841.89 } as const;
+/** White border kept around the image on each page, in points (~12.7 mm). */
+export const PAGE_MARGIN = 36;
+
+export interface ImageInput {
+  name: string;
+  bytes: Uint8Array;
+}
+
+export interface ImagesToPdfResult {
+  bytes: Uint8Array;
+  /** Names of images that became pages, in order. */
+  added: string[];
+  /** Names skipped because the bytes are not a decodable JPEG/PNG. */
+  skipped: string[];
+}
+
+/** Sniff the real format from magic bytes — file extensions and MIME types
+ *  lie often enough (renamed scans, mislabeled downloads) not to trust them. */
+export function sniffImageKind(bytes: Uint8Array): ImageKind | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "jpeg";
+  }
+  const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (bytes.length >= pngMagic.length && pngMagic.every((b, i) => bytes[i] === b)) {
+    return "png";
+  }
+  return null;
+}
+
+/** Page size and centered draw rectangle for an image: A4, oriented to match
+ *  the image (landscape photos get landscape pages), image scaled to fit
+ *  inside the margins with its aspect ratio preserved. */
+export function fitOnA4(imageWidth: number, imageHeight: number): {
+  pageWidth: number;
+  pageHeight: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+} {
+  const landscape = imageWidth > imageHeight;
+  const pageWidth = landscape ? A4.height : A4.width;
+  const pageHeight = landscape ? A4.width : A4.height;
+  const scale = Math.min(
+    (pageWidth - PAGE_MARGIN * 2) / imageWidth,
+    (pageHeight - PAGE_MARGIN * 2) / imageHeight,
+  );
+  const width = imageWidth * scale;
+  const height = imageHeight * scale;
+  return {
+    pageWidth,
+    pageHeight,
+    x: (pageWidth - width) / 2,
+    y: (pageHeight - height) / 2,
+    width,
+    height,
+  };
+}
+
+/** Build a PDF with one A4 page per image, in input order. Images whose
+ *  bytes are not JPEG/PNG (or fail to embed) are reported in `skipped`
+ *  instead of aborting the batch. Throws only when nothing could be added. */
+export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResult> {
+  const doc = await PDFDocument.create();
+  const added: string[] = [];
+  const skipped: string[] = [];
+  for (const image of images) {
+    const kind = sniffImageKind(image.bytes);
+    if (kind === null) {
+      skipped.push(image.name);
+      continue;
+    }
+    try {
+      const embedded =
+        kind === "jpeg" ? await doc.embedJpg(image.bytes) : await doc.embedPng(image.bytes);
+      const fit = fitOnA4(embedded.width, embedded.height);
+      const page = doc.addPage([fit.pageWidth, fit.pageHeight]);
+      page.drawImage(embedded, { x: fit.x, y: fit.y, width: fit.width, height: fit.height });
+      added.push(image.name);
+    } catch {
+      skipped.push(image.name);
+    }
+  }
+  if (added.length === 0) throw new Error("no usable images");
+  return { bytes: await doc.save(), added, skipped };
+}
