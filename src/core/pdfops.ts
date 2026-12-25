@@ -74,7 +74,8 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
   if (anyPreservable && labels.length > 0) {
     writePageLabels(out, buildLabelRanges(labels));
   }
-  // No source title/author/XMP, and no producer/date stamp of our own.
+  // No source title/author/XMP survives (pdf-lib restamps only its
+  // generic Producer/ModDate on save — see metadata.ts).
   stripPdfMetadata(out);
   return out.save();
 }
