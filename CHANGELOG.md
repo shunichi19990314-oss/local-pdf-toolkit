@@ -6,13 +6,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- Reorder images before making the PDF (Discussion #5): dropped/selected images now wait on a thumbnail list where they can be dragged, moved with arrow buttons, removed, or sorted by name (scan2 before scan10) before confirming; the PDF is built in the order shown. This is for multi-page phone scans, where the gallery often hands the files over in the wrong order
+
 - Metadata stripping on every export (Discussion #5): document info (title/author/subject/keywords/creator/producer/dates), XMP and the trailer ID are removed from exported/compressed PDFs, and image metadata is stripped before embedding — JPEG EXIF/XMP/Photoshop/comment segments and PNG text/EXIF/time chunks — so a phone scan's GPS/device data cannot ride along inside the PDF; image data itself is still embedded losslessly
 
 - Images to PDF (Discussion #5): drop or choose JPEG/PNG/WebP/GIF/BMP/AVIF images (e.g. phone scans) and they become one PDF, one A4 page per image (landscape images get landscape pages), ready for the same merge/extract/compress-to-target flow; JPEG/PNG are embedded without re-encoding, other formats are converted in the browser
 
 ### Changed
 
-- Bumped the service-worker cache name (`local-pdf-toolkit-v5`) so returning offline users pick up the update
+- Bumped the service-worker cache name (`local-pdf-toolkit-v6`) so returning offline users pick up the update
 
 ## [0.2.0] — 2026-12-20
 

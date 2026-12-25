@@ -16,7 +16,7 @@ import {
 } from "./core/sequence";
 import { ThumbRenderer } from "./core/thumbs";
 import { compressToTarget, parseTargetSize } from "./core/compress";
-import { imagesToPdf, sniffImageKind, type ImageInput } from "./core/images";
+import { imagesToPdf, moveItem, sniffImageKind, sortByName, type ImageInput } from "./core/images";
 import { detectLang, t, type Lang } from "./ui/i18n";
 import { cycleTheme, initTheme } from "./ui/theme";
 import "./style.css";
@@ -31,6 +31,11 @@ const el = {
   btnSamples: $<HTMLButtonElement>("btn-samples"),
   fileInput: $<HTMLInputElement>("file-input"),
   workspace: $<HTMLElement>("workspace"),
+  imageStage: $<HTMLElement>("image-stage"),
+  stageGrid: $<HTMLElement>("stage-grid"),
+  btnStageSort: $<HTMLButtonElement>("btn-stage-sort"),
+  btnStageCancel: $<HTMLButtonElement>("btn-stage-cancel"),
+  btnStageConfirm: $<HTMLButtonElement>("btn-stage-confirm"),
   fileList: $<HTMLElement>("file-list"),
   rangeInput: $<HTMLInputElement>("range-input"),
   btnRangeApply: $<HTMLButtonElement>("btn-range-apply"),
@@ -85,6 +90,16 @@ let selection = new Set<string>();
 let anchor: number | null = null;
 let dragFrom: number | null = null;
 
+/** Images waiting for the user to check the order before they become pages.
+ *  Phone galleries often hand over multi-page scans out of order, so images
+ *  are staged with thumbnails first instead of going straight to pages. */
+interface PendingImage {
+  file: File;
+  url: string; // object URL for the thumbnail, revoked when it leaves the stage
+}
+let pendingImages: PendingImage[] = [];
+let stageDragFrom: number | null = null;
+
 // ---------- i18n ----------
 function applyI18n(): void {
   document.documentElement.lang = lang;
@@ -98,6 +113,7 @@ function applyI18n(): void {
     node.innerHTML = t(lang, node.dataset.i18nHtml!);
   }
   el.btnLang.title = lang === "ja" ? "Switch to English" : "日本語に切り替える";
+  renderStage();
   renderStatus();
 }
 
@@ -172,18 +188,10 @@ async function handleFiles(list: FileList | File[]): Promise<void> {
   let loaded = 0;
   let pages = 0;
   if (imageFiles.length > 0) {
-    try {
-      const h = await imagesToHandle(imageFiles);
-      if (h) {
-        handles.push(h);
-        await renderer.register(h.id, h.bytes);
-        for (let i = 0; i < h.pageCount; i++) sequence.push({ fileId: h.id, pageIndex: i, rotation: 0 });
-        loaded++;
-        pages += h.pageCount;
-      }
-    } catch {
-      toast(t(lang, "imageFailed", { name: imageFiles[0]!.name }), true);
-    }
+    // Stage, don't convert yet: the user checks/reorders first (see
+    // confirmStagedImages). More images dropped later append to the stage.
+    for (const f of imageFiles) pendingImages.push({ file: f, url: URL.createObjectURL(f) });
+    renderAll();
   }
   for (const f of files) {
     try {
@@ -214,11 +222,124 @@ async function loadSamples(): Promise<void> {
   await handleFiles(files);
 }
 
+
+// ---------- image staging (reorder before PDF) ----------
+function renderStage(): void {
+  el.imageStage.classList.toggle("hidden", pendingImages.length === 0);
+  el.btnStageConfirm.textContent = `${t(lang, "stageConfirm")} (${pendingImages.length})`;
+  el.stageGrid.replaceChildren();
+  pendingImages.forEach((pending, i) => {
+    const card = document.createElement("div");
+    card.className = "stage-card";
+    card.draggable = true;
+    card.title = pending.file.name;
+
+    const thumb = document.createElement("div");
+    thumb.className = "thumb";
+    const img = document.createElement("img");
+    img.src = pending.url;
+    img.alt = pending.file.name;
+    img.draggable = false;
+    thumb.append(img);
+
+    const pos = document.createElement("span");
+    pos.className = "badge pos";
+    pos.textContent = String(i + 1);
+
+    const name = document.createElement("div");
+    name.className = "stage-name";
+    name.textContent = pending.file.name;
+
+    const controls = document.createElement("div");
+    controls.className = "stage-controls";
+    const mkBtn = (label: string, title: string, disabled: boolean, onClick: () => void) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ghost small";
+      b.textContent = label;
+      b.title = title;
+      b.disabled = disabled;
+      b.addEventListener("click", onClick);
+      return b;
+    };
+    controls.append(
+      mkBtn("←", t(lang, "stageMoveLeft"), i === 0, () => {
+        pendingImages = moveItem(pendingImages, i, i - 1);
+        renderStage();
+      }),
+      mkBtn("→", t(lang, "stageMoveRight"), i === pendingImages.length - 1, () => {
+        pendingImages = moveItem(pendingImages, i, i + 1);
+        renderStage();
+      }),
+      mkBtn("×", t(lang, "stageRemove"), false, () => {
+        URL.revokeObjectURL(pending.url);
+        pendingImages = pendingImages.filter((_, j) => j !== i);
+        renderAll();
+      }),
+    );
+
+    card.append(thumb, pos, name, controls);
+    card.addEventListener("dragstart", (e) => {
+      stageDragFrom = i;
+      card.classList.add("dragging");
+      e.dataTransfer?.setData("text/plain", String(i));
+    });
+    card.addEventListener("dragend", () => {
+      stageDragFrom = null;
+      card.classList.remove("dragging");
+    });
+    card.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (stageDragFrom !== null && stageDragFrom !== i) card.classList.add("drop-target");
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drop-target"));
+    card.addEventListener("drop", (e) => {
+      e.preventDefault();
+      e.stopPropagation(); // not a file drop; don't let the document handler see it
+      card.classList.remove("drop-target");
+      if (stageDragFrom === null || stageDragFrom === i) return;
+      pendingImages = moveItem(pendingImages, stageDragFrom, i);
+      stageDragFrom = null;
+      renderStage();
+    });
+    el.stageGrid.append(card);
+  });
+}
+
+function clearStage(): void {
+  for (const pending of pendingImages) URL.revokeObjectURL(pending.url);
+  pendingImages = [];
+}
+
+/** Convert the staged images, in the order shown, into one PDF handle and
+ *  append its pages to the sequence — from here it is a normal PDF in the
+ *  merge/extract/compress flow. */
+async function confirmStagedImages(): Promise<void> {
+  if (pendingImages.length === 0 || el.btnStageConfirm.disabled) return;
+  el.btnStageConfirm.disabled = true;
+  try {
+    const h = await imagesToHandle(pendingImages.map((p) => p.file));
+    if (!h) return; // every image failed; toasts already shown, keep the stage
+    handles.push(h);
+    await renderer.register(h.id, h.bytes);
+    for (let i = 0; i < h.pageCount; i++) sequence.push({ fileId: h.id, pageIndex: i, rotation: 0 });
+    clearStage();
+    renderAll();
+    toast(t(lang, "loadedInfo", { n: 1, m: h.pageCount }));
+  } catch {
+    toast(t(lang, "imageFailed", { name: pendingImages[0]!.file.name }), true);
+  } finally {
+    el.btnStageConfirm.disabled = false;
+    renderStage();
+  }
+}
+
 // ---------- rendering ----------
 function renderAll(): void {
   const hasFiles = handles.length > 0;
-  el.dropzone.classList.toggle("hidden", hasFiles);
+  el.dropzone.classList.toggle("hidden", hasFiles || pendingImages.length > 0);
   el.workspace.classList.toggle("hidden", !hasFiles);
+  renderStage();
   renderFileList();
   renderGrid();
   renderStatus();
@@ -508,6 +629,16 @@ function wire(): void {
     el.fileInput.value = "";
   });
   el.btnSamples.addEventListener("click", () => void loadSamples());
+  el.btnStageConfirm.addEventListener("click", () => void confirmStagedImages());
+  el.btnStageCancel.addEventListener("click", () => {
+    clearStage();
+    renderAll();
+  });
+  el.btnStageSort.addEventListener("click", () => {
+    pendingImages = sortByName(pendingImages.map((p) => ({ ...p, name: p.file.name })))
+      .map(({ file, url }) => ({ file, url }));
+    renderStage();
+  });
 
   for (const zone of [el.dropzone, document]) {
     zone.addEventListener("dragover", (e) => {

@@ -70,6 +70,29 @@ export function fitOnA4(imageWidth: number, imageHeight: number): {
   };
 }
 
+/** Move one item to a new position, returning a new array. Out-of-range
+ *  indexes are clamped; the input array is not modified. This backs the
+ *  reorder-before-export UI (drag, or the move buttons on touch screens). */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const out = [...items];
+  if (out.length === 0) return out;
+  const fromIndex = Math.max(0, Math.min(out.length - 1, from));
+  const [item] = out.splice(fromIndex, 1);
+  // Insertion index may equal the (now shorter) length: that is "move to end".
+  const toIndex = Math.max(0, Math.min(out.length, to));
+  out.splice(toIndex, 0, item!);
+  return out;
+}
+
+/** Sort by file name the way a person reads it: numbers compare by value,
+ *  so scan2.jpg comes before scan10.jpg. Phone galleries often hand files
+ *  over in the wrong order; this is the one-click fix before exporting. */
+export function sortByName<T extends { name: string }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
+  );
+}
+
 /** Build a PDF with one A4 page per image, in input order. Images whose
  *  bytes are not JPEG/PNG (or fail to embed) are reported in `skipped`
  *  instead of aborting the batch. Throws only when nothing could be added. */

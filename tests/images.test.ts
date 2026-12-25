@@ -78,3 +78,28 @@ describe("imagesToPdf", () => {
     ).rejects.toThrow("no usable images");
   });
 });
+
+describe("reorder before export", () => {
+  it("moveItem moves forward and backward without mutating the input", async () => {
+    const { moveItem } = await import("../src/core/images");
+    const input = ["a", "b", "c", "d"];
+    expect(moveItem(input, 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(input, 3, 1)).toEqual(["a", "d", "b", "c"]);
+    expect(moveItem(input, 1, 1)).toEqual(input);
+    expect(input).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("moveItem clamps out-of-range indexes", async () => {
+    const { moveItem } = await import("../src/core/images");
+    expect(moveItem(["a", "b", "c"], 0, 99)).toEqual(["b", "c", "a"]);
+    expect(moveItem(["a", "b", "c"], 2, -5)).toEqual(["c", "a", "b"]);
+    expect(moveItem([], 0, 0)).toEqual([]);
+  });
+
+  it("sortByName orders scan numbers by value, not alphabetically", async () => {
+    const { sortByName } = await import("../src/core/images");
+    const files = [{ name: "scan10.jpg" }, { name: "scan2.jpg" }, { name: "Scan1.jpg" }];
+    expect(sortByName(files).map((f) => f.name)).toEqual(["Scan1.jpg", "scan2.jpg", "scan10.jpg"]);
+    expect(files[0]!.name).toBe("scan10.jpg"); // input untouched
+  });
+});

@@ -340,3 +340,49 @@ input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent)
 
 .compress-group { display: inline-flex; gap: 6px; align-items: center; }
 #target-size { width: 110px; }
+
+/* ---------- image staging (reorder before PDF) ---------- */
+.image-stage { margin-bottom: 16px; }
+.stage-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.stage-head h3 { font-size: 13px; color: var(--fg-dim); text-transform: uppercase; letter-spacing: 0.4px; margin: 8px 0 6px; }
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  padding: 4px 0 12px;
+  align-items: start;
+}
+.stage-card {
+  position: relative;
+  border-radius: 8px;
+  border: 2px solid var(--border);
+  background: var(--bg-panel);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+}
+.stage-card.dragging { opacity: 0.45; }
+.stage-card.drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.stage-card .thumb {
+  aspect-ratio: 210 / 297;
+  background: var(--bg-input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.stage-card .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.stage-name {
+  font-size: 12px;
+  padding: 6px 8px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-controls { display: flex; gap: 6px; padding: 6px 8px 8px; }
+.stage-controls button { flex: 1; padding: 4px 0; }
+.stage-controls button:disabled { opacity: 0.35; cursor: default; }
+.stage-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .stage-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+}

@@ -43,6 +43,20 @@
       <input type="file" id="file-input" accept="application/pdf,.pdf,image/*" multiple class="hidden" />
     </section>
 
+    <section id="image-stage" class="image-stage hidden">
+      <div class="stage-head">
+        <h3 data-i18n="stageTitle">Images</h3>
+        <span class="hint" data-i18n="stageHint">Check the order before making the PDF — drag, or use the arrows. Drop more images to add them.</span>
+      </div>
+      <div id="stage-grid" class="stage-grid"></div>
+      <div class="stage-actions">
+        <button id="btn-stage-sort" class="ghost" data-i18n="stageSort">Sort by name</button>
+        <span class="spacer"></span>
+        <button id="btn-stage-cancel" class="ghost" data-i18n="stageCancel">Cancel</button>
+        <button id="btn-stage-confirm" class="primary" data-i18n="stageConfirm">Make PDF</button>
+      </div>
+    </section>
+
     <section id="workspace" class="workspace hidden">
       <div class="files-row">
         <h3 data-i18n="files">Files</h3>
