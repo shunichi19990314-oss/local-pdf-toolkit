@@ -27,7 +27,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 - **Rotate** pages left/right in 90° steps (rotation stacks on the page's original orientation)
 - **Page grid with live thumbnails** rendered by pdf.js, lazily as you scroll
 - **Images to PDF** — drop phone scans or photos (JPEG/PNG/WebP/GIF/BMP/AVIF) and get one PDF with an A4 page per image, then merge/extract/compress it like any other PDF; JPEG/PNG are embedded losslessly
-- **Metadata stripped from every export** — title/author/creation-date/XMP are removed from output PDFs (only pdf-lib's generic producer/modification-date stamp remains), and photo EXIF (GPS, device, timestamps) is stripped from JPEG/PNG images before embedding, so scans are safe to upload
+- **Metadata stripped from every export** — title/author/dates/XMP are removed from output PDFs, and photo EXIF (GPS, device, timestamps) is stripped from JPEG/PNG images before embedding, so scans are safe to upload
 - **Compress to target size** — type the upload limit (`500KB`, `1MB`, …) and get the best-looking PDF that fits: lossless when the export already fits, otherwise pages are rasterized down a quality ladder to the first rung under your target
 - **One-click reset** back to the original page order
 - **Custom page labels preserved** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), export recomputes them from the final page sequence so every page keeps its label; you are warned before export only when a label tree is in a form that cannot be recomputed

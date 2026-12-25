@@ -11,9 +11,11 @@
  * So every output path strips metadata:
  * - PDF: document-info entries (title, author, subject, keywords,
  *   creator, producer, dates, trapped), the XMP /Metadata stream, and
- *   the trailer /ID are removed. pdf-lib restamps a generic Producer
- *   (its own name) and modification date on every save; those identify
- *   only the library and the export moment, never the source file.
+ *   the trailer /ID are removed. Output documents are also created with
+ *   { updateMetadata: false } so pdf-lib adds no stamp of its own.
+ *   (Verifying this needs care: PDFDocument.load() defaults to
+ *   updateMetadata: true and stamps Producer/Creator/dates onto the
+ *   in-memory copy, which looks exactly like the file carrying them.)
  * - JPEG: APP1 (EXIF/XMP), APP13 (Photoshop IRB) and COM segments are
  *   dropped; the compressed image data is untouched, so embedding stays
  *   lossless. (EXIF orientation was never applied by pdf-lib anyway.)
@@ -130,10 +132,7 @@ const INFO_KEYS = [
 
 /** Remove document-info entries, the XMP /Metadata stream and the
  *  trailer /ID from a document about to be saved. Page content, labels
- *  and structure are untouched. Note pdf-lib's save() restamps Producer
- *  (its own name) and ModDate (the save moment) afterwards — verified
- *  by tests/metadata.test.ts — so callers must not claim those two are
- *  absent, only that no source/user metadata survives. */
+ *  and structure are untouched. */
 export function stripPdfMetadata(doc: PDFDocument): void {
   const infoRef = doc.context.trailerInfo.Info;
   const info = infoRef ? doc.context.lookup(infoRef) : undefined;

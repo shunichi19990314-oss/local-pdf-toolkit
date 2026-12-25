@@ -44,7 +44,7 @@ export async function loadPdf(file: File): Promise<PdfHandle> {
  *  UI can warn about them by name. Only when no referenced source's labels
  *  can be preserved at all is the output left unlabeled. */
 export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageRef[]): Promise<Uint8Array> {
-  const out = await PDFDocument.create();
+  const out = await PDFDocument.create({ updateMetadata: false });
   const parsed = new Map<string, LabelRange[] | null>();
   const rangesOf = (h: PdfHandle): LabelRange[] | null => {
     if (!parsed.has(h.id)) parsed.set(h.id, parsePageLabels(h.doc));
@@ -74,8 +74,7 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
   if (anyPreservable && labels.length > 0) {
     writePageLabels(out, buildLabelRanges(labels));
   }
-  // No source title/author/XMP survives (pdf-lib restamps only its
-  // generic Producer/ModDate on save — see metadata.ts).
+  // No source title/author/XMP, and no producer/date stamp of our own.
   stripPdfMetadata(out);
   return out.save();
 }

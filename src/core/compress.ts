@@ -86,7 +86,7 @@ async function rasterize(
 ): Promise<Uint8Array> {
   const docs = new Map<string, pdfjs.PDFDocumentProxy>();
   try {
-    const out = await PDFDocument.create();
+    const out = await PDFDocument.create({ updateMetadata: false });
     for (const ref of sequence) {
       const handle = handles.get(ref.fileId);
       if (!handle) continue;

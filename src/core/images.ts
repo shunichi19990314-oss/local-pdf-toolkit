@@ -74,7 +74,7 @@ export function fitOnA4(imageWidth: number, imageHeight: number): {
  *  bytes are not JPEG/PNG (or fail to embed) are reported in `skipped`
  *  instead of aborting the batch. Throws only when nothing could be added. */
 export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResult> {
-  const doc = await PDFDocument.create();
+  const doc = await PDFDocument.create({ updateMetadata: false });
   const added: string[] = [];
   const skipped: string[] = [];
   for (const image of images) {

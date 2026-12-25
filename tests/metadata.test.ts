@@ -118,18 +118,17 @@ describe("stripPdfMetadata", () => {
     doc.setProducer("Secret producer");
     doc.catalog.set(PDFName.of("Metadata"), PDFString.of("xmp"));
     stripPdfMetadata(doc);
-    const reloaded = await PDFDocument.load(await doc.save());
+    // updateMetadata: false, or load() itself stamps Producer/Creator/
+    // dates onto the in-memory copy and the assertions test that instead.
+    const reloaded = await PDFDocument.load(await doc.save(), { updateMetadata: false });
     expect(reloaded.getTitle()).toBeUndefined();
     expect(reloaded.getAuthor()).toBeUndefined();
     expect(reloaded.getSubject()).toBeUndefined();
     expect(reloaded.getKeywords()).toBeUndefined();
     expect(reloaded.getCreator()).toBeUndefined();
-    // pdf-lib restamps a generic Producer + ModDate on save; they must
-    // identify only the library/export moment, never the source values.
-    expect(reloaded.getProducer()).toContain("pdf-lib");
-    expect(reloaded.getProducer()).not.toContain("Secret");
+    expect(reloaded.getProducer()).toBeUndefined();
     expect(reloaded.getCreationDate()).toBeUndefined();
-    expect(reloaded.getModificationDate()).toBeInstanceOf(Date);
+    expect(reloaded.getModificationDate()).toBeUndefined();
     expect(reloaded.catalog.get(PDFName.of("Metadata"))).toBeUndefined();
     expect(reloaded.getPageCount()).toBe(1);
   });
@@ -140,13 +139,14 @@ describe("metadata stripping on export paths", () => {
     const result = await imagesToPdf([{ name: "scan.jpg", bytes: JPEG_WITH_EXIF }]);
     expect(result.added).toEqual(["scan.jpg"]);
     expect(latin1(result.bytes)).not.toContain("GPSSECRET");
-    const doc = await PDFDocument.load(result.bytes);
+    const doc = await PDFDocument.load(result.bytes, { updateMetadata: false });
     expect(doc.getPageCount()).toBe(1);
-    expect(doc.getProducer()).toContain("pdf-lib"); // generic restamp, see metadata.ts
+    expect(doc.getProducer()).toBeUndefined();
+    expect(doc.getCreator()).toBeUndefined();
     expect(doc.getCreationDate()).toBeUndefined();
   });
 
-  it("exportPdf carries no source metadata (only the generic pdf-lib restamp)", async () => {
+  it("exportPdf carries no source metadata and stamps none of its own", async () => {
     const src = await PDFDocument.create();
     src.addPage([200, 300]);
     src.setTitle("Secret title");
@@ -158,11 +158,13 @@ describe("metadata stripping on export paths", () => {
       await exportPdf(new Map([[handle.id, handle]]), [
         { fileId: handle.id, pageIndex: 0, rotation: 0 },
       ]),
+      { updateMetadata: false },
     );
     expect(out.getTitle()).toBeUndefined();
     expect(out.getAuthor()).toBeUndefined();
-    expect(out.getProducer()).toContain("pdf-lib");
+    expect(out.getProducer()).toBeUndefined();
     expect(out.getCreator()).toBeUndefined();
+    expect(out.getModificationDate()).toBeUndefined();
     expect(out.getCreationDate()).toBeUndefined();
     expect(out.getPageCount()).toBe(1);
   });
