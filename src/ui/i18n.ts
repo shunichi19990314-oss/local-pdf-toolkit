@@ -5,7 +5,7 @@ export type Lang = "en" | "ja";
 const STRINGS: Record<Lang, Record<string, string>> = {
   en: {
     privacyBanner:
-      "🔒 <b>100% client-side.</b> Your PDFs are processed by this page and never leave your device — no upload, no server, works offline.",
+      "🔒 <b>100% client-side.</b> Your PDFs are processed by this page and never leave your device — no upload, no server, works offline. Metadata (title/author, photo EXIF) is stripped from every export.",
     dropTitle: "Drop PDFs or images here",
     dropSub: "They are opened locally in your browser — nothing is uploaded anywhere.",
     choose: "📄 Choose PDFs / images",
@@ -53,7 +53,7 @@ const STRINGS: Record<Lang, Record<string, string>> = {
   },
   ja: {
     privacyBanner:
-      "🔒 <b>100%ブラウザ内処理。</b> PDFはこのページ内で処理され、端末の外に出ることはありません — アップロードなし・サーバーなし・オフライン動作。",
+      "🔒 <b>100%ブラウザ内処理。</b> PDFはこのページ内で処理され、端末の外に出ることはありません — アップロードなし・サーバーなし・オフライン動作。出力時はメタデータ（タイトル・作者、写真のEXIF）を除去します。",
     dropTitle: "ここにPDFや画像をドロップ",
     dropSub: "ブラウザ内でローカルに開きます — どこにもアップロードされません。",
     choose: "📄 PDF・画像を選択",

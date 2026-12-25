@@ -1,8 +1,11 @@
 /** Images-to-PDF: turn phone scans / photos into PDF pages, fully locally.
- *  JPEG and PNG bytes are embedded as-is (no re-encode, no quality loss);
+ *  JPEG and PNG image data is embedded as-is (no re-encode, no quality
+ *  loss), but metadata is stripped first — a phone photo's EXIF (GPS,
+ *  device, timestamps) must not ride along inside the PDF (metadata.ts);
  *  other formats are converted to JPEG by the UI layer before they get here
  *  (see main.ts), so this module stays DOM-free and unit-testable. */
 import { PDFDocument } from "pdf-lib";
+import { stripImageMetadata, stripPdfMetadata } from "./metadata";
 
 export type ImageKind = "jpeg" | "png";
 
@@ -81,8 +84,8 @@ export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResu
       continue;
     }
     try {
-      const embedded =
-        kind === "jpeg" ? await doc.embedJpg(image.bytes) : await doc.embedPng(image.bytes);
+      const clean = stripImageMetadata(image.bytes);
+      const embedded = kind === "jpeg" ? await doc.embedJpg(clean) : await doc.embedPng(clean);
       const fit = fitOnA4(embedded.width, embedded.height);
       const page = doc.addPage([fit.pageWidth, fit.pageHeight]);
       page.drawImage(embedded, { x: fit.x, y: fit.y, width: fit.width, height: fit.height });
@@ -92,5 +95,6 @@ export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResu
     }
   }
   if (added.length === 0) throw new Error("no usable images");
+  stripPdfMetadata(doc);
   return { bytes: await doc.save(), added, skipped };
 }

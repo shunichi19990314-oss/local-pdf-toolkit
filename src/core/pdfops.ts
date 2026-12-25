@@ -1,6 +1,7 @@
 /** pdf-lib wrapper: load files, export the working sequence as a new PDF. */
 import { PDFDocument, PDFName, degrees } from "pdf-lib";
 import { effectiveRotation, type LoadedFile, type PageRef } from "./sequence";
+import { stripPdfMetadata } from "./metadata";
 import {
   buildLabelRanges,
   labelForPage,
@@ -73,6 +74,8 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
   if (anyPreservable && labels.length > 0) {
     writePageLabels(out, buildLabelRanges(labels));
   }
+  // No source title/author/XMP, and no producer/date stamp of our own.
+  stripPdfMetadata(out);
   return out.save();
 }
 

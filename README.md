@@ -27,6 +27,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 - **Rotate** pages left/right in 90° steps (rotation stacks on the page's original orientation)
 - **Page grid with live thumbnails** rendered by pdf.js, lazily as you scroll
 - **Images to PDF** — drop phone scans or photos (JPEG/PNG/WebP/GIF/BMP/AVIF) and get one PDF with an A4 page per image, then merge/extract/compress it like any other PDF; JPEG/PNG are embedded losslessly
+- **Metadata stripped from every export** — title/author/dates/XMP are removed from output PDFs, and photo EXIF (GPS, device, timestamps) is stripped from JPEG/PNG images before embedding, so scans are safe to upload
 - **Compress to target size** — type the upload limit (`500KB`, `1MB`, …) and get the best-looking PDF that fits: lossless when the export already fits, otherwise pages are rasterized down a quality ladder to the first rung under your target
 - **One-click reset** back to the original page order
 - **Custom page labels preserved** — if a source PDF defines `/PageLabels` (navigation labels like `i` or `A-10`), export recomputes them from the final page sequence so every page keeps its label; you are warned before export only when a label tree is in a form that cannot be recomputed
@@ -56,6 +57,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 
 - No network requests at all after the page loads (check the Network tab — your PDFs never appear in it)
 - No cookies, no analytics, no localStorage beyond your UI preferences (language/theme)
+- Exports carry no metadata: document info/XMP are removed and image EXIF/text chunks are stripped before embedding
 - Want proof? Disconnect from the internet, reload, and keep editing
 
 ## 日本語
@@ -78,7 +80,7 @@ Most "free PDF tools" ask you to **upload contracts, invoices and IDs to their s
 ## Technical notes
 
 - Vanilla TypeScript + Vite; **no UI framework** — the editor state is a pure page-reference sequence (`src/core/sequence.ts`), every operation is an immutable transform, and export rebuilds the PDF from that sequence with `pdf-lib`
-- 42 unit tests cover the range parser, sequence transforms, page-label detection/preservation, compression and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
+- 56 unit tests cover the range parser, sequence transforms, page-label detection/preservation, compression, metadata stripping and real pdf-lib round-trips (extract/reorder/rotate/merge) — `npm test`
 - Service worker (`public/sw.js`) is a small runtime cache — no build-time asset list to maintain
 
 ## Related projects

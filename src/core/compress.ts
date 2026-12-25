@@ -17,6 +17,7 @@ import { PDFDocument } from "pdf-lib";
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { exportPdf, type PdfHandle } from "./pdfops";
+import { stripPdfMetadata } from "./metadata";
 import type { PageRef } from "./sequence";
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
@@ -122,6 +123,7 @@ async function rasterize(
       const outPage = out.addPage([base.width, base.height]);
       outPage.drawImage(image, { x: 0, y: 0, width: base.width, height: base.height });
     }
+    stripPdfMetadata(out);
     return out.save({ useObjectStreams: true });
   } finally {
     for (const doc of docs.values()) await doc.destroy().catch(() => {});

@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { PDFDocument, PDFName, PDFString } from "pdf-lib";
+import {
+  stripImageMetadata,
+  stripJpegMetadata,
+  stripPdfMetadata,
+  stripPngMetadata,
+} from "../src/core/metadata";
+import { imagesToPdf } from "../src/core/images";
+import { exportPdf, loadPdf } from "../src/core/pdfops";
+
+const enc = (s: string) => new TextEncoder().encode(s);
+const latin1 = (b: Uint8Array) => new TextDecoder("latin1").decode(b);
+function concat(...parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const p of parts) {
+    out.set(p, offset);
+    offset += p.length;
+  }
+  return out;
+}
+/** A JPEG segment: FF <marker> <length incl. its own 2 bytes> <payload>. */
+function segment(marker: number, payload: Uint8Array): Uint8Array {
+  const length = payload.length + 2;
+  return concat(new Uint8Array([0xff, marker, length >> 8, length & 0xff]), payload);
+}
+const JPEG_1X1 = Uint8Array.from(
+  atob(
+    "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwcJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+/** The 1x1 JPEG with an EXIF APP1 segment spliced in after SOI, the way a
+ *  phone photo would carry GPS/device data. */
+const JPEG_WITH_EXIF = concat(
+  JPEG_1X1.subarray(0, 2),
+  segment(0xe1, enc("Exif\0\0GPSSECRET")),
+  JPEG_1X1.subarray(2),
+);
+
+describe("stripJpegMetadata", () => {
+  it("drops APP1/APP13/COM segments and keeps image segments and scan data", () => {
+    const jpeg = concat(
+      new Uint8Array([0xff, 0xd8]),
+      segment(0xe0, enc("JFIF\0")),
+      segment(0xe1, enc("Exif\0\0GPSSECRET")),
+      segment(0xfe, enc("a comment")),
+      segment(0xed, enc("Photoshop 3.0")),
+      segment(0xdb, new Uint8Array(4)),
+      // SOS header + entropy data containing stuffed FF00, then EOI.
+      new Uint8Array([0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0xfb, 0xff, 0x00, 0xff, 0xd9]),
+    );
+    const stripped = stripJpegMetadata(jpeg);
+    expect(latin1(stripped)).not.toContain("GPSSECRET");
+    expect(latin1(stripped)).not.toContain("a comment");
+    expect(latin1(stripped)).not.toContain("Photoshop");
+    expect(latin1(stripped)).toContain("JFIF");
+    expect([...stripped.subarray(-4)]).toEqual([0xff, 0x00, 0xff, 0xd9]);
+  });
+
+  it("leaves non-JPEG and truncated input unchanged", () => {
+    expect(stripJpegMetadata(enc("not a jpeg"))).toEqual(enc("not a jpeg"));
+    const truncated = JPEG_WITH_EXIF.subarray(0, 10);
+    expect(stripJpegMetadata(truncated)).toEqual(truncated);
+    expect(stripImageMetadata(enc("GIF89a"))).toEqual(enc("GIF89a"));
+  });
+});
+
+/** A PNG chunk with a zero CRC (the stripper copies kept chunks verbatim
+ *  and never verifies CRCs, so fixtures do not need real ones). */
+function chunk(type: string, data: Uint8Array): Uint8Array {
+  const length = data.length;
+  return concat(
+    new Uint8Array([length >>> 24, length >>> 16, length >>> 8, length]),
+    enc(type),
+    data,
+    new Uint8Array(4),
+  );
+}
+const PNG_SIG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+describe("stripPngMetadata", () => {
+  it("drops text/EXIF/time chunks, keeps image and colour chunks, drops trailing bytes", () => {
+    const png = concat(
+      PNG_SIG,
+      chunk("IHDR", new Uint8Array(13)),
+      chunk("gAMA", new Uint8Array(4)),
+      chunk("tEXt", enc("Author\0SECRET")),
+      chunk("eXIf", enc("GPS")),
+      chunk("tIME", new Uint8Array(7)),
+      chunk("IDAT", enc("xyz")),
+      chunk("IEND", new Uint8Array(0)),
+      enc("hidden trailing data"),
+    );
+    const stripped = stripPngMetadata(png);
+    expect(latin1(stripped)).not.toContain("SECRET");
+    expect(latin1(stripped)).not.toContain("hidden trailing");
+    expect(latin1(stripped)).toContain("IHDR");
+    expect(latin1(stripped)).toContain("gAMA");
+    expect(latin1(stripped)).toContain("IDAT");
+  });
+
+  it("leaves non-PNG input unchanged", () => {
+    expect(stripPngMetadata(enc("nope"))).toEqual(enc("nope"));
+  });
+});
+
+describe("stripPdfMetadata", () => {
+  it("removes document info and XMP so a reloaded copy has none", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([200, 300]);
+    doc.setTitle("Secret title");
+    doc.setAuthor("Secret author");
+    doc.setSubject("Secret subject");
+    doc.setKeywords(["secret"]);
+    doc.setCreator("Secret creator");
+    doc.setProducer("Secret producer");
+    doc.catalog.set(PDFName.of("Metadata"), PDFString.of("xmp"));
+    stripPdfMetadata(doc);
+    const reloaded = await PDFDocument.load(await doc.save());
+    expect(reloaded.getTitle()).toBeUndefined();
+    expect(reloaded.getAuthor()).toBeUndefined();
+    expect(reloaded.getSubject()).toBeUndefined();
+    expect(reloaded.getKeywords()).toBeUndefined();
+    expect(reloaded.getCreator()).toBeUndefined();
+    expect(reloaded.getProducer()).toBeUndefined();
+    expect(reloaded.getCreationDate()).toBeUndefined();
+    expect(reloaded.getModificationDate()).toBeUndefined();
+    expect(reloaded.catalog.get(PDFName.of("Metadata"))).toBeUndefined();
+    expect(reloaded.getPageCount()).toBe(1);
+  });
+});
+
+describe("metadata stripping on export paths", () => {
+  it("imagesToPdf does not embed JPEG EXIF into the PDF", async () => {
+    const result = await imagesToPdf([{ name: "scan.jpg", bytes: JPEG_WITH_EXIF }]);
+    expect(result.added).toEqual(["scan.jpg"]);
+    expect(latin1(result.bytes)).not.toContain("GPSSECRET");
+    const doc = await PDFDocument.load(result.bytes);
+    expect(doc.getPageCount()).toBe(1);
+    expect(doc.getProducer()).toBeUndefined();
+    expect(doc.getCreationDate()).toBeUndefined();
+  });
+
+  it("exportPdf carries no source metadata and stamps none of its own", async () => {
+    const src = await PDFDocument.create();
+    src.addPage([200, 300]);
+    src.setTitle("Secret title");
+    src.setAuthor("Secret author");
+    const handle = await loadPdf(
+      new File([await src.save() as BlobPart], "secret.pdf", { type: "application/pdf" }),
+    );
+    const out = await PDFDocument.load(
+      await exportPdf(new Map([[handle.id, handle]]), [
+        { fileId: handle.id, pageIndex: 0, rotation: 0 },
+      ]),
+    );
+    expect(out.getTitle()).toBeUndefined();
+    expect(out.getAuthor()).toBeUndefined();
+    expect(out.getProducer()).toBeUndefined();
+    expect(out.getCreator()).toBeUndefined();
+    expect(out.getCreationDate()).toBeUndefined();
+    expect(out.getPageCount()).toBe(1);
+  });
+});
