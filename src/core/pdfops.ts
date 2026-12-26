@@ -1,7 +1,12 @@
 /** pdf-lib wrapper: load files, export the working sequence as a new PDF. */
 import { PDFDocument, PDFName, degrees } from "pdf-lib";
 import { effectiveRotation, type LoadedFile, type PageRef } from "./sequence";
-import { stripPdfMetadata } from "./metadata";
+import {
+  mergeMetadataKinds,
+  pdfMetadataKinds,
+  stripPdfMetadata,
+  type MetadataKind,
+} from "./metadata";
 import {
   buildLabelRanges,
   labelForPage,
@@ -15,6 +20,10 @@ export interface PdfHandle extends LoadedFile {
   /** Original bytes; only used as the source for thumbnail rendering copies. */
   bytes: Uint8Array;
   doc: PDFDocument;
+  /** Metadata stripped from source images before they became this PDF
+   *  (images-to-PDF flow), carried so the after-export note can still
+   *  name it once the pages go through a normal export. */
+  imageMetadata?: MetadataKind[];
 }
 
 const PAGE_LABELS = PDFName.of("PageLabels");
@@ -22,7 +31,10 @@ const PAGE_LABELS = PDFName.of("PageLabels");
 /** Read a File into a handle. Throws for password-protected / damaged PDFs. */
 export async function loadPdf(file: File): Promise<PdfHandle> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  // updateMetadata: false keeps pdf-lib from stamping Producer/Creator/
+  // dates onto the in-memory copy, so pdfMetadataKinds reports only what
+  // the source file actually carried.
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   if (doc.getPageCount() === 0) throw new Error("no pages");
   return {
     id: crypto.randomUUID(),
@@ -77,6 +89,26 @@ export async function exportPdf(handles: Map<string, PdfHandle>, sequence: PageR
   // No source title/author/XMP, and no producer/date stamp of our own.
   stripPdfMetadata(out);
   return out.save();
+}
+
+/** Metadata categories the export of this sequence keeps out: document
+ *  metadata present in the referenced sources (exports are rebuilt, so
+ *  none of it carries over) plus image metadata stripped on the way in.
+ *  Only files actually referenced by the sequence count. Empty when the
+ *  sources carried nothing — the note then says so instead of claiming
+ *  a removal that never happened. */
+export function exportMetadataReport(
+  handles: Map<string, PdfHandle>,
+  sequence: PageRef[],
+): MetadataKind[] {
+  const used = new Map<string, PdfHandle>();
+  for (const ref of sequence) {
+    const h = handles.get(ref.fileId);
+    if (h) used.set(h.id, h);
+  }
+  return mergeMetadataKinds(
+    [...used.values()].flatMap((h) => [pdfMetadataKinds(h.doc), h.imageMetadata ?? []]),
+  );
 }
 
 /** True when the document catalog carries a `/PageLabels` number tree — custom

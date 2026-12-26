@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Added
 
+- After-export metadata note (Discussion #5): exporting or compressing now shows a short note naming the metadata categories that were kept out of the downloaded file (title/author/XMP, photo EXIF, …) — only what the sources actually carried, including EXIF stripped from images on the way in; when the sources carried none, the note says so instead of claiming a removal
+
 - Reorder images before making the PDF (Discussion #5): dropped/selected images now wait on a thumbnail list where they can be dragged, moved with arrow buttons, removed, or sorted by name (scan2 before scan10) before confirming; the PDF is built in the order shown. This is for multi-page phone scans, where the gallery often hands the files over in the wrong order
 
 - Metadata stripping on every export (Discussion #5): document info (title/author/subject/keywords/creator/producer/dates), XMP and the trailer ID are removed from exported/compressed PDFs, and image metadata is stripped before embedding — JPEG EXIF/XMP/Photoshop/comment segments and PNG text/EXIF/time chunks — so a phone scan's GPS/device data cannot ride along inside the PDF; image data itself is still embedded losslessly
@@ -14,7 +16,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- Bumped the service-worker cache name (`local-pdf-toolkit-v6`) so returning offline users pick up the update
+- Bumped the service-worker cache name (`local-pdf-toolkit-v7`) so returning offline users pick up the update
 
 ## [0.2.0] — 2026-12-20
 

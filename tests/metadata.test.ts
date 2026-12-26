@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import {
+  pdfMetadataKinds,
   stripImageMetadata,
+  stripImageMetadataWithReport,
   stripJpegMetadata,
   stripPdfMetadata,
   stripPngMetadata,
 } from "../src/core/metadata";
 import { imagesToPdf } from "../src/core/images";
-import { exportPdf, loadPdf } from "../src/core/pdfops";
+import { exportMetadataReport, exportPdf, loadPdf } from "../src/core/pdfops";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const latin1 = (b: Uint8Array) => new TextDecoder("latin1").decode(b);
@@ -131,6 +133,89 @@ describe("stripPdfMetadata", () => {
     expect(reloaded.getModificationDate()).toBeUndefined();
     expect(reloaded.catalog.get(PDFName.of("Metadata"))).toBeUndefined();
     expect(reloaded.getPageCount()).toBe(1);
+  });
+});
+
+describe("metadata removal report (Discussion #5 after-export note)", () => {
+  it("names the JPEG categories actually removed, and only those", () => {
+    const jpeg = concat(
+      new Uint8Array([0xff, 0xd8]),
+      segment(0xe1, enc("Exif\0\0GPSSECRET")),
+      segment(0xe1, enc("http://ns.adobe.com/xap/1.0/\0<x/>")),
+      segment(0xfe, enc("a comment")),
+      new Uint8Array([0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 0x3f, 0, 0xfb, 0xff, 0xd9]),
+    );
+    const { bytes, removed } = stripImageMetadataWithReport(jpeg);
+    expect(removed).toEqual(["exif", "xmp", "comment"]);
+    expect(latin1(bytes)).not.toContain("GPSSECRET");
+    // A clean JPEG reports nothing instead of claiming a removal.
+    expect(stripImageMetadataWithReport(JPEG_1X1).removed).toEqual([]);
+    expect(stripImageMetadataWithReport(enc("GIF89a")).removed).toEqual([]);
+  });
+
+  it("names the PNG categories actually removed", () => {
+    const png = concat(
+      PNG_SIG,
+      chunk("IHDR", new Uint8Array(13)),
+      chunk("tEXt", enc("Author\0SECRET")),
+      chunk("eXIf", enc("GPS")),
+      chunk("tIME", new Uint8Array(7)),
+      chunk("IDAT", enc("xyz")),
+      chunk("IEND", new Uint8Array(0)),
+      enc("hidden trailing data"),
+    );
+    expect(stripImageMetadataWithReport(png).removed).toEqual([
+      "text",
+      "exif",
+      "time",
+      "trailing",
+    ]);
+  });
+
+  it("imagesToPdf reports EXIF stripped from added images only", async () => {
+    const result = await imagesToPdf([
+      { name: "scan.jpg", bytes: JPEG_WITH_EXIF },
+      { name: "clean.jpg", bytes: JPEG_1X1 },
+    ]);
+    expect(result.metadataRemoved).toEqual(["exif"]);
+    const clean = await imagesToPdf([{ name: "clean.jpg", bytes: JPEG_1X1 }]);
+    expect(clean.metadataRemoved).toEqual([]);
+  });
+
+  it("exportMetadataReport names source document metadata, scoped to the sequence", async () => {
+    const src = await PDFDocument.create({ updateMetadata: false });
+    src.addPage([200, 300]);
+    src.setTitle("Secret title");
+    src.setAuthor("Secret author");
+    src.catalog.set(PDFName.of("Metadata"), PDFString.of("xmp"));
+    const dirty = await loadPdf(
+      new File([await src.save() as BlobPart], "dirty.pdf", { type: "application/pdf" }),
+    );
+    expect(pdfMetadataKinds(dirty.doc)).toEqual(["title", "author", "xmp"]);
+
+    const cleanDoc = await PDFDocument.create({ updateMetadata: false });
+    cleanDoc.addPage([200, 300]);
+    const clean = await loadPdf(
+      new File([await cleanDoc.save() as BlobPart], "clean.pdf", { type: "application/pdf" }),
+    );
+    // No pdf-lib stamp is invented for a clean source.
+    expect(pdfMetadataKinds(clean.doc)).toEqual([]);
+
+    const handles = new Map([
+      [dirty.id, dirty],
+      [clean.id, clean],
+    ]);
+    // Only the clean file's pages are exported: nothing to report.
+    expect(exportMetadataReport(handles, [{ fileId: clean.id, pageIndex: 0, rotation: 0 }])).toEqual([]);
+    // Image metadata stripped on the way in is still named at export.
+    clean.imageMetadata = ["exif"];
+    expect(exportMetadataReport(handles, [{ fileId: clean.id, pageIndex: 0, rotation: 0 }])).toEqual(["exif"]);
+    expect(
+      exportMetadataReport(handles, [
+        { fileId: dirty.id, pageIndex: 0, rotation: 0 },
+        { fileId: clean.id, pageIndex: 0, rotation: 0 },
+      ]),
+    ).toEqual(["title", "author", "xmp", "exif"]);
   });
 });
 

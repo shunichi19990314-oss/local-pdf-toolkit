@@ -5,7 +5,12 @@
  *  other formats are converted to JPEG by the UI layer before they get here
  *  (see main.ts), so this module stays DOM-free and unit-testable. */
 import { PDFDocument } from "pdf-lib";
-import { stripImageMetadata, stripPdfMetadata } from "./metadata";
+import {
+  mergeMetadataKinds,
+  stripImageMetadataWithReport,
+  stripPdfMetadata,
+  type MetadataKind,
+} from "./metadata";
 
 export type ImageKind = "jpeg" | "png";
 
@@ -25,6 +30,9 @@ export interface ImagesToPdfResult {
   added: string[];
   /** Names skipped because the bytes are not a decodable JPEG/PNG. */
   skipped: string[];
+  /** Metadata categories stripped from the added images (e.g. photo
+   *  EXIF), so the after-export note can name what was kept out. */
+  metadataRemoved: MetadataKind[];
 }
 
 /** Sniff the real format from magic bytes — file extensions and MIME types
@@ -100,6 +108,7 @@ export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResu
   const doc = await PDFDocument.create({ updateMetadata: false });
   const added: string[] = [];
   const skipped: string[] = [];
+  const removedGroups: MetadataKind[][] = [];
   for (const image of images) {
     const kind = sniffImageKind(image.bytes);
     if (kind === null) {
@@ -107,17 +116,18 @@ export async function imagesToPdf(images: ImageInput[]): Promise<ImagesToPdfResu
       continue;
     }
     try {
-      const clean = stripImageMetadata(image.bytes);
+      const { bytes: clean, removed } = stripImageMetadataWithReport(image.bytes);
       const embedded = kind === "jpeg" ? await doc.embedJpg(clean) : await doc.embedPng(clean);
       const fit = fitOnA4(embedded.width, embedded.height);
       const page = doc.addPage([fit.pageWidth, fit.pageHeight]);
       page.drawImage(embedded, { x: fit.x, y: fit.y, width: fit.width, height: fit.height });
       added.push(image.name);
+      removedGroups.push(removed);
     } catch {
       skipped.push(image.name);
     }
   }
   if (added.length === 0) throw new Error("no usable images");
   stripPdfMetadata(doc);
-  return { bytes: await doc.save(), added, skipped };
+  return { bytes: await doc.save(), added, skipped, metadataRemoved: mergeMetadataKinds(removedGroups) };
 }

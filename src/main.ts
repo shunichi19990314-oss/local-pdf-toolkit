@@ -2,7 +2,16 @@
  * App wiring: file loading (choose / drop / samples), the page grid with
  * lazy thumbnails, selection + range parsing, and the page-sequence actions.
  */
-import { loadPdf, exportPdf, downloadPdf, humanBytes, pageLabelSources, type PdfHandle } from "./core/pdfops";
+import {
+  loadPdf,
+  exportPdf,
+  downloadPdf,
+  exportMetadataReport,
+  humanBytes,
+  pageLabelSources,
+  type PdfHandle,
+} from "./core/pdfops";
+import type { MetadataKind } from "./core/metadata";
 import { parseRange } from "./core/range";
 import {
   buildSequence,
@@ -119,12 +128,21 @@ function applyI18n(): void {
 
 // ---------- toast ----------
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-function toast(message: string, isError = false): void {
+function toast(message: string, isError = false, ms = 3500): void {
   el.toast.textContent = message;
   el.toast.classList.toggle("error", isError);
   el.toast.classList.remove("hidden");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.add("hidden"), 3500);
+  toastTimer = setTimeout(() => el.toast.classList.add("hidden"), ms);
+}
+
+/** After-export note naming the metadata that was kept out of the file
+ *  just downloaded (Discussion #5) — or saying plainly that the sources
+ *  carried none, instead of claiming a removal that never happened. */
+function metadataNote(kinds: MetadataKind[]): string {
+  if (kinds.length === 0) return t(lang, "metadataNone");
+  const names = kinds.map((kind) => t(lang, `metaKind_${kind}`));
+  return t(lang, "metadataRemoved", { name: names.join(lang === "ja" ? "、" : ", ") });
 }
 
 // ---------- loading ----------
@@ -177,7 +195,13 @@ async function imagesToHandle(files: File[]): Promise<PdfHandle | null> {
     result.added.length === 1
       ? `${result.added[0]!.replace(/\.[^.]+$/, "")}.pdf`
       : `images-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.pdf`;
-  return loadPdf(new File([result.bytes as BlobPart], name, { type: "application/pdf" }));
+  const handle = await loadPdf(
+    new File([result.bytes as BlobPart], name, { type: "application/pdf" }),
+  );
+  // Remember what was stripped from the photos so the after-export note
+  // can still name it when these pages are exported as a PDF.
+  handle.imageMetadata = result.metadataRemoved;
+  return handle;
 }
 
 async function handleFiles(list: FileList | File[]): Promise<void> {
@@ -573,7 +597,8 @@ async function actExport(): Promise<void> {
     const bytes = await exportPdf(map, sequence);
     const name = `pdf-toolkit-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.pdf`;
     downloadPdf(bytes, name);
-    toast(t(lang, "exportedInfo", { n: sequence.length, name }));
+    const note = metadataNote(exportMetadataReport(map, sequence));
+    toast(`${t(lang, "exportedInfo", { n: sequence.length, name })}\n${note}`, false, 7000);
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e), true);
   } finally {
@@ -599,9 +624,11 @@ async function actCompress(): Promise<void> {
     const name = `pdf-toolkit-compressed-${new Date().toISOString().slice(0, 19).replaceAll(":", "")}.pdf`;
     downloadPdf(result.bytes, name);
     const vars = { size: humanBytes(result.bytes.length), target: humanBytes(target), name };
+    const note = metadataNote(exportMetadataReport(map, sequence));
     toast(
-      t(lang, result.lossless && result.fits ? "compressedLossless" : result.fits ? "compressedInfo" : "compressedTooBig", vars),
+      `${t(lang, result.lossless && result.fits ? "compressedLossless" : result.fits ? "compressedInfo" : "compressedTooBig", vars)}\n${note}`,
       !result.fits,
+      7000,
     );
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e), true);
